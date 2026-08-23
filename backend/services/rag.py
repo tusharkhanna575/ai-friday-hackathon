@@ -5,6 +5,7 @@ import hashlib
 import math
 import logging
 from datetime import date, timedelta
+from typing import Optional
 
 
 def _load_symbol(module_paths, symbol_name: str):
@@ -69,6 +70,8 @@ class MaintenanceRAG:
         self.model_name = model_name
         self.vectorstore = None
         self.qa_chain = None
+        self.llm = None
+        self.llm_unavailable_reason = None
 
         api_key = (
             os.getenv("GENAI_API_KEY")
@@ -76,15 +79,16 @@ class MaintenanceRAG:
             or os.getenv("API_KEY")
         )
         if not api_key:
-            raise ValueError(
+            self.llm_unavailable_reason = (
                 "Missing API key. Set one of: GENAI_API_KEY, OPENAI_API_KEY, or API_KEY."
             )
-
-        self.llm = ChatOpenAI(
-            base_url="https://genailab.tcs.in",
-            model=model_name,
-            api_key=api_key
-        )
+            logging.warning("LLM unavailable: %s", self.llm_unavailable_reason)
+        else:
+            self.llm = ChatOpenAI(
+                base_url="https://genailab.tcs.in",
+                model=model_name,
+                api_key=api_key
+            )
 
     # -------------------------------
     # LOAD JSON GUIDELINES
@@ -124,7 +128,7 @@ class MaintenanceRAG:
     # -------------------------------
     # BUILD VECTOR STORE
     # -------------------------------
-    def build_vectorstore(self, json_path: str, pdf_path: str = None, cache_dir: str = "backend/models/faiss_index"):
+    def build_vectorstore(self, json_path: str, pdf_path: Optional[str] = None, cache_dir: str = "backend/models/faiss_index"):
         FAISS = _load_symbol(
             ["langchain_community.vectorstores", "langchain.vectorstores"],
             "FAISS"
@@ -198,6 +202,14 @@ class MaintenanceRAG:
             "RetrievalQA"
         )
 
+        if self.llm is None:
+            self.qa_chain = None
+            return
+
+        if self.vectorstore is None:
+            self.qa_chain = None
+            return
+
         retriever = self.vectorstore.as_retriever(search_kwargs={"k": 3})
 
         self.qa_chain = RetrievalQA.from_chain_type(
@@ -235,7 +247,7 @@ class MaintenanceRAG:
             if target_day:
                 today = date.today()
                 target_index = weekday_map[target_day]
-                days_until_target = (target_index + today.weekday()) % 7
+                days_until_target = (target_index - today.weekday()) % 7
                 if days_until_target == 0:
                     days_until_target = 7
 
@@ -261,8 +273,11 @@ class MaintenanceRAG:
     # -------------------------------
     # QUERY FUNCTION
     # -------------------------------
-    def query(self, question: str, machine_data: dict = None):
+    def query(self, question: str, machine_data: Optional[dict] = None):
         try:
+            if self.qa_chain is None:
+                return self._retrieval_fallback(question)
+
             # Add machine context if available
             enriched_query = enrich_query(question, machine_data)
 
@@ -270,6 +285,7 @@ class MaintenanceRAG:
 
             return response["result"]
 
-        except Exception as e:
+        except Exception:
+            logging.exception("RAG query failed; using retrieval fallback")
             fallback = self._retrieval_fallback(question)
             return fallback

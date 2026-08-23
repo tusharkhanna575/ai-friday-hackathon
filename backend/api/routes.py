@@ -160,13 +160,11 @@ def get_rag():
     if rag is not None:
         return rag
 
-    if rag_init_error is not None:
-        raise RuntimeError(rag_init_error)
-
     try:
         rag = MaintenanceRAG("azure/genailab-maas-gpt-4o-mini")
         rag.build_vectorstore("backend/data/guidelines.json")
         rag.setup_chain()
+        rag_init_error = None
         return rag
     except Exception as e:
         rag_init_error = (
