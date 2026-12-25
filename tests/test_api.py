@@ -70,6 +70,12 @@ def test_upload_ignores_the_client_filename(client, tmp_path):
     assert {p.name for p in tmp_path.iterdir() if not p.name.startswith("app.db")} == {"logs.csv"}
 
 
+def test_upload_replaces_cached_logs(client):
+    assert client.get("/machine/1").json()["data"]["torque"] == 42.8
+    client.post("/upload", files={"file": ("a.csv", SAMPLE.replace(b"1551,42.8,", b"1551,50.5,", 1))})
+    assert client.get("/machine/1").json()["data"]["torque"] == 50.5
+
+
 @pytest.mark.parametrize("content", [b"", b"a,b\n1,2\n", b"\xff\xfe\x00binary", SAMPLE.splitlines(True)[0]])
 def test_bad_upload_keeps_current_logs(client, content):
     assert client.post("/upload", files={"file": ("a.csv", content)}).status_code == 422
@@ -106,7 +112,7 @@ def test_events_survive_a_restart(client, tmp_path):
 
 def test_event_update(client):
     event = bulk(client).json()["created"][0]
-    url = "/api/v1/scheduler/events/{}?year=%d&month=%d" % (TOMORROW.year, TOMORROW.month)
+    url = f"/api/v1/scheduler/events/{{}}?year={TOMORROW.year}&month={TOMORROW.month}"
     body = {"id": event["id"], "day": TOMORROW.day, "time": "14:00", "durationMins": 60}
     updated = client.put(url.format(event["id"]), json=body).json()
     assert (updated["time"], updated["equipment"]) == ("14:00", "Pump-02")

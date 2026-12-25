@@ -1,5 +1,4 @@
 import re
-from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, field_validator
@@ -66,7 +65,7 @@ class DeleteScheduleResponse(BaseModel):
     deleted_id: int
 
 
-@router.get("/schedules", response_model=List[ScheduleItem])
+@router.get("/schedules", response_model=list[ScheduleItem])
 def get_schedules(storage: Storage = Depends(get_storage)):
     return storage.schedules()
 

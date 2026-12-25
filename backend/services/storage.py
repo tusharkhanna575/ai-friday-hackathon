@@ -8,7 +8,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional
+from collections.abc import Iterator
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS events (
@@ -68,7 +68,7 @@ class Storage:
         return created
 
     def update_event(self, event_id: str, year: int, month: int, day: int, time: str,
-                     duration: int, equipment: Optional[str]) -> Optional[dict]:
+                     duration: int, equipment: str | None) -> dict | None:
         number = event_id.removeprefix("evt_")
         if not (number.isascii() and number.isdigit()) or len(number) > 18:
             return None
@@ -95,7 +95,7 @@ class Storage:
         with self._connect() as db:
             return db.execute("DELETE FROM schedules WHERE id=?", (schedule_id,)).rowcount > 0
 
-    def get_state(self, name: str) -> Optional[dict]:
+    def get_state(self, name: str) -> dict | None:
         with self._connect() as db:
             row = db.execute("SELECT value FROM state WHERE name=?", (name,)).fetchone()
             return json.loads(row["value"]) if row else None

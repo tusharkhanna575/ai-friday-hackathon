@@ -4,7 +4,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Optional, Protocol
+from typing import Protocol
 
 from backend.services.knowledge import Passage, load_passages
 from backend.services.retriever import HybridRetriever, load_encoder
@@ -78,7 +78,7 @@ class MaintenanceRAG:
     def query(
         self,
         question: str,
-        equipment: Optional[list[Passage]] = None,
+        equipment: list[Passage] | None = None,
         equipment_is_evidence: bool = False,
     ) -> Answer:
         """Answer a question.
@@ -103,7 +103,7 @@ class MaintenanceRAG:
                 logging.exception("LLM call failed; returning passages instead.")
         return self._extract(passages)
 
-    def _generate(self, question: str, passages: list[Passage]) -> Optional[Answer]:
+    def _generate(self, question: str, passages: list[Passage]) -> Answer | None:
         context = "\n".join(f"[{i}] ({p.source}) {p.text}" for i, p in enumerate(passages, start=1))
         reply = self.llm.invoke([
             ("system", SYSTEM_PROMPT),

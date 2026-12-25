@@ -36,18 +36,22 @@ class Chunk:
     section: str
 
 
+def _shape(line: str) -> str:
+    """The line with numbers masked, so "Page 1" and "Page 2" match."""
+    return re.sub(r"\d+", "#", line)
+
+
 def _strip_furniture(pages: list[str]) -> list[list[str]]:
     """Remove page numbers and lines repeated at the edge of most pages."""
     split = [[line.strip() for line in page.splitlines() if line.strip()] for page in pages]
-    shape = lambda line: re.sub(r"\d+", "#", line)
-    edges = Counter(s for lines in split for s in {shape(line) for line in lines[:2] + lines[-2:]})
+    edges = Counter(s for lines in split for s in {_shape(line) for line in lines[:2] + lines[-2:]})
     repeated = {s for s, n in edges.items() if len(pages) >= 3 and n >= 0.6 * len(pages)}
     cleaned = []
     for lines in split:
         last = len(lines) - 1
         cleaned.append([
             line for i, line in enumerate(lines)
-            if not ((i < 2 or i > last - 2) and (shape(line) in repeated or _PAGE_NUMBER.match(line)))
+            if not ((i < 2 or i > last - 2) and (_shape(line) in repeated or _PAGE_NUMBER.match(line)))
         ])
     return cleaned
 
@@ -91,6 +95,10 @@ class _Headings:
         return re.sub(r"(^|> )\d+(?:\.\d+)*\.?\s+", r"\1", self.section)
 
 
+def _size(items: list[tuple[int, str]]) -> int:
+    return sum(len(text) + 1 for _, text in items)
+
+
 def _pack(units: list[tuple[int, str]], limit: int) -> list[tuple[int, str]]:
     """Join (page, unit) pairs into bodies of at most `limit` characters."""
     pieces = []
@@ -106,12 +114,11 @@ def _pack(units: list[tuple[int, str]], limit: int) -> list[tuple[int, str]]:
                 pieces.append((page, sentence))
 
     bodies, current = [], []
-    size = lambda items: sum(len(text) + 1 for _, text in items)
     for piece in pieces:
-        if current and size(current) + len(piece[1]) > limit:
+        if current and _size(current) + len(piece[1]) > limit:
             bodies.append(current)
             overlap = current[-1:]
-            fits = len(overlap[0][1]) <= MAX_OVERLAP_CHARS and size(overlap) + len(piece[1]) <= limit
+            fits = len(overlap[0][1]) <= MAX_OVERLAP_CHARS and _size(overlap) + len(piece[1]) <= limit
             current = overlap if fits else []
         current = current + [piece]
     if current:

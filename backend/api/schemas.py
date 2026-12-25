@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Annotated, Any, Dict, List
+from typing import Annotated, Any
 
 from pydantic import BaseModel, Field
 
@@ -27,7 +27,7 @@ class ViewEnum(str, Enum):
 
 class ChatRequest(BaseModel):
 	query: str = Field(..., max_length=1000, examples=["Which machines need urgent maintenance?"])
-	selectedEquipment: List[EquipmentName] = Field(default_factory=list, max_length=50)
+	selectedEquipment: list[EquipmentName] = Field(default_factory=list, max_length=50)
 	year: int | None = None
 	month: int | None = None
 	weekStartDay: int | None = None
@@ -45,12 +45,12 @@ class RecommendationItem(BaseModel):
 class ChatResponse(BaseModel):
 	query: str
 	response: str
-	recommendations: List[RecommendationItem] = Field(default_factory=list)
-	sources: List[str] = Field(default_factory=list)
+	recommendations: list[RecommendationItem] = Field(default_factory=list)
+	sources: list[str] = Field(default_factory=list)
 
 
 class ScheduleResponse(BaseModel):
-	schedule: List[Dict[str, Any]]
+	schedule: list[dict[str, Any]]
 
 
 class UploadResponse(BaseModel):
@@ -60,7 +60,7 @@ class UploadResponse(BaseModel):
 
 class MachineResponse(BaseModel):
 	machine_id: int
-	data: Dict[str, Any]
+	data: dict[str, Any]
 
 
 class CalendarEvent(BaseModel):
@@ -85,12 +85,12 @@ class UpdateEventRequest(BaseModel):
 class SchedulerEventsResponse(BaseModel):
 	year: int
 	month: int
-	events: List[CalendarEvent]
+	events: list[CalendarEvent]
 
 
 class RecommendationRequest(BaseModel):
 	prompt: str = Field(..., max_length=1000)
-	selectedEquipment: List[EquipmentName] = Field(default_factory=list, max_length=50)
+	selectedEquipment: list[EquipmentName] = Field(default_factory=list, max_length=50)
 	year: int
 	month: int
 	weekStartDay: int
@@ -98,34 +98,34 @@ class RecommendationRequest(BaseModel):
 
 class RecommendationResponse(BaseModel):
 	summary: str
-	recommendations: List[RecommendationItem]
+	recommendations: list[RecommendationItem]
 
 
 class BulkCreateRequest(BaseModel):
 	year: int
 	month: int
-	items: List[RecommendationItem] = Field(..., min_length=1, max_length=100)
+	items: list[RecommendationItem] = Field(..., min_length=1, max_length=100)
 
 
 class BulkCreateResponse(BaseModel):
-	created: List[CalendarEvent]
+	created: list[CalendarEvent]
 
 
 class EquipmentProfile(BaseModel):
 	status: str
 	statusClass: StatusEnum
-	usage: List[int]
-	healthMix: Dict[str, int]
-	history: List[str]
+	usage: list[int]
+	healthMix: dict[str, int]
+	history: list[str]
 	probability: str
 
 
 class EquipmentProfilesResponse(BaseModel):
-	profiles: Dict[str, EquipmentProfile]
+	profiles: dict[str, EquipmentProfile]
 
 
 class EquipmentListResponse(BaseModel):
-	equipment: List[str]
+	equipment: list[str]
 
 
 class SchedulerState(BaseModel):

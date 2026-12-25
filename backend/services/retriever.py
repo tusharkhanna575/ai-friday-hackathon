@@ -8,7 +8,7 @@ add staleness. Revisit that if the corpus grows to tens of thousands of passages
 import logging
 import math
 from collections import Counter
-from typing import Callable, Optional
+from collections.abc import Callable
 
 import numpy as np
 
@@ -22,7 +22,7 @@ MIN_COSINE = 0.35
 Encoder = Callable[[list[str]], np.ndarray]
 
 
-def load_encoder() -> Optional[Encoder]:
+def load_encoder() -> Encoder | None:
     """MiniLM encoder, or None (keyword-only retrieval) if it can't be loaded."""
     try:
         from sentence_transformers import SentenceTransformer
@@ -35,7 +35,7 @@ def load_encoder() -> Optional[Encoder]:
 
 
 class HybridRetriever:
-    def __init__(self, passages: list[Passage], encoder: Optional[Encoder] = None):
+    def __init__(self, passages: list[Passage], encoder: Encoder | None = None):
         self.passages = passages
         self.encoder = encoder
         self._term_counts = [Counter(tokenize(p.text)) for p in passages]

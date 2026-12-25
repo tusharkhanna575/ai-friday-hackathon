@@ -3,6 +3,7 @@
 import io
 import os
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -47,9 +48,24 @@ def parse_logs(source) -> pd.DataFrame:
     return df
 
 
+@lru_cache(maxsize=2)
+def _parse_cached(path: Path, modified_ns: int, size: int) -> pd.DataFrame:
+    return parse_logs(path)
+
+
+def _load(path: Path) -> pd.DataFrame:
+    """Parsed once per file version. Returns a copy, so callers can add columns."""
+    info = path.stat()
+    return _parse_cached(path, info.st_mtime_ns, info.st_size).copy()
+
+
+def load_sample() -> pd.DataFrame:
+    return _load(SAMPLE)
+
+
 def load_logs(data_dir: Path) -> pd.DataFrame:
     uploaded = data_dir / "logs.csv"
-    return parse_logs(uploaded if uploaded.exists() else SAMPLE)
+    return _load(uploaded if uploaded.exists() else SAMPLE)
 
 
 def save_logs(data_dir: Path, content: bytes) -> int:
