@@ -20,8 +20,21 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx", "moto[s3]", "pytest"]
+dev = ["httpx", "moto[s3]", "pytest", "ruff"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["F", "B", "C90", "PERF", "S", "UP"]
+ignore = ["UP042"]  # (str, Enum) keeps the existing API behaviour
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Query"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

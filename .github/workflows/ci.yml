@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
       - run: uv run --frozen pytest -q
       - run: node --check frontend/app.js
   image:

@@ -3,7 +3,6 @@ import logging
 import re
 import threading
 from datetime import date, timedelta
-from typing import List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 
@@ -34,7 +33,7 @@ from backend.api.security import limit_chat, require_api_key
 from backend.services.equipment import EQUIPMENT_ITEMS, EQUIPMENT_PROFILES
 from backend.services.guardrails import DISCLAIMER, check_query, mentioned_equipment
 from backend.services.knowledge import Passage
-from backend.services.logs import SAMPLE, load_logs, parse_logs, save_logs
+from backend.services.logs import load_logs, load_sample, save_logs
 from backend.services.ml_model import predict_failure
 from backend.services.rag import MaintenanceRAG
 from backend.services.scheduler import generate_schedule
@@ -49,7 +48,7 @@ def get_storage(request: Request) -> Storage:
 
 # --- RAG ---
 
-rag: Optional[MaintenanceRAG] = None
+rag: MaintenanceRAG | None = None
 _rag_lock = threading.Lock()
 
 
@@ -71,7 +70,7 @@ def _equipment_passage(name: str) -> Passage:
     )
 
 
-def _equipment_context(query: str, selected: List[str]) -> Tuple[List[Passage], bool]:
+def _equipment_context(query: str, selected: list[str]) -> tuple[list[Passage], bool]:
     """Status passages for the machines involved, and whether the query asks about them."""
     named = mentioned_equipment(query, EQUIPMENT_PROFILES)
     if named:
@@ -94,7 +93,7 @@ def chat(req: ChatRequest):
         answer = get_rag().query(req.query, equipment, is_evidence)
     except Exception:
         logging.exception("Knowledge base unavailable")
-        raise HTTPException(status_code=503, detail="The assistant is unavailable right now. Please try again.")
+        raise HTTPException(status_code=503, detail="The assistant is unavailable right now. Please try again.") from None
 
     recommendations = []
     if _should_generate_recommendations(req.query):
@@ -118,7 +117,7 @@ def _priority_to_event_fields(priority: PriorityEnum):
     return StatusEnum.safe, "✓", 60
 
 
-def _get_future_month_date() -> Tuple[int, int, int]:
+def _get_future_month_date() -> tuple[int, int, int]:
     """Get the date one month in the future.
     
     Returns:
@@ -180,7 +179,7 @@ def _target_date(prompt: str) -> date:
     return date(*_get_future_month_date())
 
 
-def _build_recommendations(prompt: str, selected_equipment: List[str]) -> List[RecommendationItem]:
+def _build_recommendations(prompt: str, selected_equipment: list[str]) -> list[RecommendationItem]:
     prompt = (prompt or "").lower()
     equipment = mentioned_equipment(prompt, EQUIPMENT_ITEMS) or selected_equipment or EQUIPMENT_ITEMS[:3]
     target = _target_date(prompt)
@@ -219,7 +218,7 @@ def _require_future_date(year: int, month: int, day: int) -> None:
     try:
         scheduled = date(year, month, day)
     except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid date: {year}-{month}-{day}")
+        raise HTTPException(status_code=400, detail=f"Invalid date: {year}-{month}-{day}") from None
     if scheduled < date.today():
         raise HTTPException(
             status_code=400,
@@ -302,7 +301,7 @@ def get_equipment_list():
 @router.get("/schedule", response_model=ScheduleResponse)
 def schedule(request: Request, limit: int = Query(20, ge=1, le=200)):
     logs = load_logs(request.app.state.settings.data_dir)
-    logs["failure_prob"] = predict_failure(logs, training_data=parse_logs(SAMPLE))
+    logs["failure_prob"] = predict_failure(logs, training_data=load_sample())
     return ScheduleResponse(schedule=generate_schedule(logs, limit))
 
 
@@ -316,7 +315,7 @@ def upload(request: Request, file: UploadFile = File(...)):
     try:
         rows = save_logs(settings.data_dir, content)
     except ValueError as err:
-        raise HTTPException(status_code=422, detail=str(err))
+        raise HTTPException(status_code=422, detail=str(err)) from err
     return UploadResponse(message=f"Loaded {rows} rows", file_path="logs.csv")
 
 

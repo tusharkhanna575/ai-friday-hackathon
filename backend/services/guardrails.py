@@ -1,7 +1,7 @@
 """Input checks (run before retrieval and the LLM) and the output disclaimer."""
 
 import re
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 from backend.services.text import normalize, words
 
@@ -38,7 +38,7 @@ def mentioned_equipment(query: str, equipment: Iterable[str]) -> list[str]:
     return [name for name in equipment if re.sub(r"\W", "", name).lower() in compact]
 
 
-def check_query(query: str) -> Optional[str]:
+def check_query(query: str) -> str | None:
     """Canned reply if the query shouldn't reach the RAG pipeline, else None."""
     raw = words(query)
     terms = {normalize(w) for w in raw}
