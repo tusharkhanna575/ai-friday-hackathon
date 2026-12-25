@@ -1,7 +1,11 @@
 from enum import Enum
-from typing import Any, Dict, List
+from typing import Annotated, Any, Dict, List
 
 from pydantic import BaseModel, Field
+
+
+EquipmentName = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{0,59}$")]
+TimeOfDay = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
 class StatusEnum(str, Enum):
@@ -22,24 +26,27 @@ class ViewEnum(str, Enum):
 
 
 class ChatRequest(BaseModel):
-	query: str = Field(..., example="Which machines need urgent maintenance?")
-	selectedEquipment: List[str] = Field(default_factory=list)
+	query: str = Field(..., max_length=1000, examples=["Which machines need urgent maintenance?"])
+	selectedEquipment: List[EquipmentName] = Field(default_factory=list, max_length=50)
 	year: int | None = None
 	month: int | None = None
 	weekStartDay: int | None = None
 
 
-class ChatRecommendationItem(BaseModel):
-	equipment: str
+class RecommendationItem(BaseModel):
+	equipment: EquipmentName
+	year: int | None = None
+	month: int | None = None
 	day: int
-	time: str
+	time: TimeOfDay
 	priority: PriorityEnum
 
 
 class ChatResponse(BaseModel):
 	query: str
 	response: str
-	recommendations: List[ChatRecommendationItem] = Field(default_factory=list)
+	recommendations: List[RecommendationItem] = Field(default_factory=list)
+	sources: List[str] = Field(default_factory=list)
 
 
 class ScheduleResponse(BaseModel):
@@ -70,9 +77,9 @@ class CalendarEvent(BaseModel):
 class UpdateEventRequest(BaseModel):
 	id: str
 	day: int
-	time: str
-	durationMins: int
-	equipment: str = None
+	time: TimeOfDay
+	durationMins: int = Field(..., ge=15, le=1440)
+	equipment: EquipmentName | None = None
 
 
 class SchedulerEventsResponse(BaseModel):
@@ -82,18 +89,11 @@ class SchedulerEventsResponse(BaseModel):
 
 
 class RecommendationRequest(BaseModel):
-	prompt: str
-	selectedEquipment: List[str] = Field(default_factory=list)
+	prompt: str = Field(..., max_length=1000)
+	selectedEquipment: List[EquipmentName] = Field(default_factory=list, max_length=50)
 	year: int
 	month: int
 	weekStartDay: int
-
-
-class RecommendationItem(BaseModel):
-	equipment: str
-	day: int
-	time: str
-	priority: PriorityEnum
 
 
 class RecommendationResponse(BaseModel):
@@ -104,7 +104,7 @@ class RecommendationResponse(BaseModel):
 class BulkCreateRequest(BaseModel):
 	year: int
 	month: int
-	items: List[RecommendationItem]
+	items: List[RecommendationItem] = Field(..., min_length=1, max_length=100)
 
 
 class BulkCreateResponse(BaseModel):
@@ -144,7 +144,3 @@ class SchedulerStatePatchRequest(BaseModel):
 
 class SchedulerStatePatchResponse(BaseModel):
 	ok: bool
-
-
-class ErrorResponse(BaseModel):
-	error: str

@@ -1,28 +1,27 @@
 [project]
-name = "tushar"
-version = "0.1.0"
-description = "Add your description here"
+name = "maintenance-assistant"
+version = "2.0.0"
+description = "Maintenance assistant with grounded RAG chat and failure-based scheduling"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "faiss-cpu>=1.13.2",
+    "boto3>=1.40",
     "fastapi>=0.135.2",
-    "langchain>=1.2.13",
-    "langchain-classic>=1.0.3",
-    "langchain-community>=0.4.1",
-    "langchain-huggingface>=1.2.1",
     "langchain-openai>=1.1.12",
-    "langchain-text-splitters>=1.1.1",
-    "nltk>=3.9.4",
     "numpy>=2.4.3",
     "pandas>=3.0.1",
     "pydantic>=2.12.5",
     "pypdf>=6.9.2",
     "python-dotenv>=1.2.2",
     "python-multipart>=0.0.22",
-    "reportlab>=4.4.10",
     "scikit-learn>=1.8.0",
     "sentence-transformers>=5.3.0",
-    "tqdm>=4.67.3",
     "uvicorn[standard]>=0.42.0",
 ]
+
+[dependency-groups]
+dev = ["httpx", "moto[s3]", "pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

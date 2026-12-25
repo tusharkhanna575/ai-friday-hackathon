@@ -1,31 +1,21 @@
 import re
-from itertools import count
-from typing import List, Optional
+from typing import List
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, field_validator
 
+from backend.api.routes import get_storage
+from backend.api.security import require_api_key
+from backend.services.storage import Storage
 
-router = APIRouter(tags=["schedules"])
+
+router = APIRouter(tags=["schedules"], dependencies=[Depends(require_api_key)])
 
 _TIME_PATTERN = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
-_id_counter = count(1)
-_schedules: List["ScheduleItem"] = []
-
-
-def _generate_id() -> int:
-    return next(_id_counter)
 
 
 def _is_valid_hhmm(value: str) -> bool:
     return bool(_TIME_PATTERN.match(value))
-
-
-def _find_schedule_index(schedule_id: int) -> Optional[int]:
-    for index, item in enumerate(_schedules):
-        if item.id == schedule_id:
-            return index
-    return None
 
 
 class ScheduleCreateRequest(BaseModel):
@@ -76,33 +66,18 @@ class DeleteScheduleResponse(BaseModel):
     deleted_id: int
 
 
-@router.get("/schedules", response_model=List[ScheduleItem], status_code=status.HTTP_200_OK)
-def get_schedules() -> List[ScheduleItem]:
-    return _schedules
+@router.get("/schedules", response_model=List[ScheduleItem])
+def get_schedules(storage: Storage = Depends(get_storage)):
+    return storage.schedules()
 
 
 @router.post("/schedules", response_model=ScheduleItem, status_code=status.HTTP_201_CREATED)
-def create_schedule(payload: ScheduleCreateRequest) -> ScheduleItem:
-    item = ScheduleItem(id=_generate_id(), **payload.model_dump())
-    _schedules.append(item)
-    return item
+def create_schedule(payload: ScheduleCreateRequest, storage: Storage = Depends(get_storage)):
+    return storage.add_schedule(payload.week_number, payload.month_number, payload.day_number, payload.time)
 
 
-@router.delete(
-    "/schedules/{schedule_id}",
-    response_model=DeleteScheduleResponse,
-    status_code=status.HTTP_200_OK,
-)
-def delete_schedule(schedule_id: int) -> DeleteScheduleResponse:
-    index = _find_schedule_index(schedule_id)
-    if index is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule with id {schedule_id} not found",
-        )
-
-    _schedules.pop(index)
-    return DeleteScheduleResponse(
-        message="Schedule deleted successfully",
-        deleted_id=schedule_id,
-    )
+@router.delete("/schedules/{schedule_id}", response_model=DeleteScheduleResponse)
+def delete_schedule(schedule_id: int, storage: Storage = Depends(get_storage)):
+    if not storage.delete_schedule(schedule_id):
+        raise HTTPException(status_code=404, detail=f"Schedule with id {schedule_id} not found")
+    return DeleteScheduleResponse(message="Schedule deleted successfully", deleted_id=schedule_id)

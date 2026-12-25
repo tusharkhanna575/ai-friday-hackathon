@@ -1,14 +1,16 @@
 # backend/services/ml_model.py
 
-import os
+import threading
+
 import pandas as pd
-import joblib
 
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
 from sklearn.utils import resample
 
-MODEL_PATH = "backend/models/trained_model.pkl"
+_lock = threading.Lock()
+_model = None
+
+SEED = 42
 
 # -------------------------------
 
@@ -80,7 +82,7 @@ def balance_data(X, y):
         minority,
         replace=True,
         n_samples=len(majority),
-        random_state=42
+        random_state=SEED
     )
 
     balanced_df = pd.concat([majority, minority_upsampled])
@@ -99,37 +101,15 @@ def train_model(df: pd.DataFrame):
     # Balance dataset
     X_balanced, y_balanced = balance_data(X, y)
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_balanced,
-        y_balanced,
-        test_size=0.2,
-        random_state=42
-    )
-
     model = RandomForestClassifier(
         n_estimators=100,
         max_depth=10,
-        random_state=42
+        random_state=SEED
     )
 
-    model.fit(X_train, y_train)
-
-    # Save model
-    os.makedirs("backend/models", exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
+    model.fit(X_balanced, y_balanced)
 
     return model
-
-# -------------------------------
-
-# LOAD MODEL
-
-# -------------------------------
-
-def load_model():
-    if os.path.exists(MODEL_PATH):
-        return joblib.load(MODEL_PATH)
-    return None
 
 # -------------------------------
 
@@ -137,16 +117,12 @@ def load_model():
 
 # -------------------------------
 
-def predict_failure(df: pd.DataFrame):
-    model = load_model()
-
-    # Train if model not found
-    if model is None:
-        model = train_model(df)
+def predict_failure(df: pd.DataFrame, training_data: pd.DataFrame):
+    """Failure probability per row. Trains once per process, in a few seconds."""
+    global _model
+    with _lock:
+        if _model is None:
+            _model = train_model(training_data)
 
     X, _ = prepare_features(df)
-
-    # Return probability of failure (class 1)
-    probs = model.predict_proba(X)[:, 1]
-
-    return probs
+    return _model.predict_proba(X)[:, 1]
