@@ -31,7 +31,7 @@ from backend.api.schemas import (
 )
 from backend.api.security import limit_chat, require_api_key
 from backend.services.equipment import EQUIPMENT_ITEMS, EQUIPMENT_PROFILES
-from backend.services.guardrails import DISCLAIMER, SAFETY_NOTE, check_query, mentioned_equipment
+from backend.services.guardrails import DISCLAIMER, SAFETY_NOTE, UNCHECKED_NOTE, check_query, mentioned_equipment
 from backend.services.knowledge import Passage
 from backend.services.logs import load_logs, load_sample, save_logs
 from backend.services.ml_model import predict_failure
@@ -80,6 +80,14 @@ def _equipment_context(query: str, selected: list[str]) -> tuple[list[Passage], 
     return [_equipment_passage(n) for n in selected if n in EQUIPMENT_PROFILES], False
 
 
+def _slot_passage(slot: RecommendationItem) -> Passage:
+    day = date(slot.year, slot.month, slot.day)
+    return Passage(
+        f"Calendar suggestion: {slot.equipment} on {day:%A %Y-%m-%d} at {slot.time}, {slot.priority.value} priority.",
+        "Calendar suggestion",
+    )
+
+
 # --- Chat ---
 
 @router.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
@@ -89,29 +97,28 @@ def chat(req: ChatRequest):
     if canned:
         return ChatResponse(query=req.query, response=canned)
 
-    equipment, is_evidence = _equipment_context(req.query, req.selectedEquipment)
+    context, is_evidence = _equipment_context(req.query, req.selectedEquipment)
     try:
         assistant = get_rag()
-        flagged = assistant.screen(req.query)
-        if flagged:
-            return ChatResponse(query=req.query, response=flagged)
-        answer = assistant.query(req.query, equipment, is_evidence)
+        screening = assistant.screen(req.query)
+        if screening.reply:
+            return ChatResponse(query=req.query, response=screening.reply)
+
+        # The LLM's choice of skill decides; without one, fall back to keywords.
+        wants_slot = screening.skill == "schedule" if screening.skill else _should_generate_recommendations(req.query)
+        slots = _build_recommendations(req.query, req.selectedEquipment) if wants_slot else []
+        context = [_slot_passage(slot) for slot in slots] + context
+        answer = assistant.query(req.query, context, is_evidence or bool(slots), screening.skill)
     except Exception:
         logging.exception("Knowledge base unavailable")
         raise HTTPException(
             status_code=503, detail="The assistant is unavailable right now. Please try again."
         ) from None
 
-    recommendations = []
-    if _should_generate_recommendations(req.query):
-        recommendations = _build_recommendations(req.query, req.selectedEquipment)
-
-    return ChatResponse(
-        query=req.query,
-        response=answer.text + (DISCLAIMER if answer.grounded else f"\n\n{SAFETY_NOTE}"),
-        recommendations=recommendations,
-        sources=answer.sources,
-    )
+    response = answer.text + (DISCLAIMER if answer.grounded else f"\n\n{SAFETY_NOTE}")
+    if not screening.checked:
+        response = f"{UNCHECKED_NOTE}\n\n{response}"
+    return ChatResponse(query=req.query, response=response, recommendations=slots, sources=answer.sources)
 
 
 # --- Recommendations ---
