@@ -3,7 +3,6 @@ uvicorn[standard]
 pydantic
 python-dotenv
 python-multipart
-nltk
 
 # Data & ML
 
@@ -13,13 +12,9 @@ scikit-learn
 
 # RAG / LLM
 
-langchain
-langchain-community
-langchain-huggingface
-langchain-text-splitters
 langchain-openai
-faiss-cpu
 sentence-transformers
+boto3
 
 # PDF handling
 

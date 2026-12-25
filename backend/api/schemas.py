@@ -40,6 +40,7 @@ class ChatResponse(BaseModel):
 	query: str
 	response: str
 	recommendations: List[ChatRecommendationItem] = Field(default_factory=list)
+	sources: List[str] = Field(default_factory=list)
 
 
 class ScheduleResponse(BaseModel):

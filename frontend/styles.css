@@ -1158,6 +1158,7 @@ body[data-theme="light"] .time-rail {
 
 .msg {
     max-width: 90%;
+    white-space: pre-line;
     padding: 9px 11px;
     border-radius: 10px;
     border: 1px solid rgba(116, 155, 185, 0.3);

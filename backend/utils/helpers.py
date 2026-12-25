@@ -32,28 +32,6 @@ def calculate_risk_score(row):
 
 # -------------------------------
 
-# ENRICH QUERY FOR RAG
-
-# -------------------------------
-
-def enrich_query(query: str, machine_data: dict = None) -> str:
-    if not machine_data:
-        return query
-
-    context = f"""
-Machine Context:
-Machine ID: {machine_data.get('machine_id')}
-Temperature: {machine_data.get('process_temp')}
-RPM: {machine_data.get('rpm')}
-Torque: {machine_data.get('torque')}
-Tool Wear: {machine_data.get('Tool wear [min]')}
-Risk Score: {machine_data.get('risk_score')}
-"""
-
-    return context + "\nUser Question: " + query
-
-# -------------------------------
-
 # TIMESTAMP UTILS
 
 # -------------------------------

@@ -1,0 +1,22 @@
+[
+ {"q":"What should I do if process temperature goes above 310K?","gold":["cooling systems","Heat Dissipation Failure"]},
+ {"q":"Is 65 Nm of torque dangerous?","gold":["torque exceeds 60","Overstrain Failure"]},
+ {"q":"When do I replace a worn tool?","gold":["tool wear exceeds 200","Tool Wear Failure"]},
+ {"q":"How often should routine maintenance be done?","gold":["every 300 runtime hours"]},
+ {"q":"What does HDF mean?","gold":["Heat Dissipation Failure"]},
+ {"q":"What is the root cause of erratic torque readings?","gold":["Power Failure"]},
+ {"q":"What is an OSF failure and how is it triggered?","gold":["Overstrain Failure"]},
+ {"q":"Explain TWF","gold":["Tool Wear Failure"]},
+ {"q":"Do L-type machines fail more often than H-type?","gold":["40% higher"]},
+ {"q":"Why are H type machines prioritised for maintenance?","gold":["long lead times"]},
+ {"q":"What kind of degradation is monitored on M-type machines?","gold":["slow degradation"]},
+ {"q":"What is the standard rotational speed range?","gold":["1200 and 2800"]},
+ {"q":"What does UDI stand for?","gold":["Unique Device Identifier"]},
+ {"q":"What does the Product ID encode?","gold":["five-digit serial"]},
+ {"q":"Who has to approve a maintenance schedule?","gold":["human supervisor"]},
+ {"q":"Should I check coolant levels?","gold":["coolant levels"]},
+ {"q":"The spindle is vibrating at 2300 rpm","gold":["rotational speed exceeds 2000"]},
+ {"q":"High heat and high torque together, do we stop the machine?","gold":["immediate shutdown"]},
+ {"q":"RPM suddenly spiked, what does that indicate?","gold":["Sudden spikes"]},
+ {"q":"How do I prevent motor burnout?","gold":["motor burnout"]}
+]

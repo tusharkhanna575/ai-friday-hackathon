@@ -133,7 +133,8 @@ async function fetchChatResponse(query, selectedEquipment) {
         if (payload && typeof payload.response === "string" && payload.response.trim()) {
             return {
                 response: payload.response,
-                recommendations: Array.isArray(payload.recommendations) ? payload.recommendations : []
+                recommendations: Array.isArray(payload.recommendations) ? payload.recommendations : [],
+                sources: Array.isArray(payload.sources) ? payload.sources : []
             };
         }
     } catch (_error) {
@@ -689,7 +690,8 @@ function bindSchedulerEvents() {
             }
 
             if (chatReply) {
-                appendChatMessage(chatReply, "ai");
+                const sources = chatPayload.sources.length ? `\n\nSources:\n${chatPayload.sources.join("\n")}` : "";
+                appendChatMessage(chatReply + sources, "ai");
             }
 
             if (parsed.length) {

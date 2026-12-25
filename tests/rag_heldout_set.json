@@ -1,0 +1,14 @@
+[
+ {"q":"My lathe is running really hot at 318 K, what now?","gold":["cooling systems","Heat Dissipation Failure"]},
+ {"q":"How many hours between regular services?","gold":["every 300 runtime hours"]},
+ {"q":"Which machine grade was made for aerospace?","gold":["Aerospace-Grade"]},
+ {"q":"What causes PWF?","gold":["Power Failure"]},
+ {"q":"Is the assistant allowed to guess from experience?","gold":["forbidden from making"]},
+ {"q":"Cutter has been used for 230 minutes","gold":["tool wear exceeds 200","Tool Wear Failure"]},
+ {"q":"Motor is overloaded, should we reduce the load?","gold":["Overstrain Failure"]},
+ {"q":"Which tier suits round-the-clock assembly lines?","gold":["24/7 assembly"]},
+ {"q":"What does a target value of 1 represent?","gold":["denotes a failure state"]},
+ {"q":"Why does ambient air temperature matter?","gold":["ambient environmental thermal"]},
+ {"q":"Shaft is spinning too fast","gold":["rotational speed exceeds 2000"]},
+ {"q":"Can final schedules be used without anyone reviewing them?","gold":["human supervisor"]}
+]

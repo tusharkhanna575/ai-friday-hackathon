@@ -1,3 +1,5 @@
+import logging
+import re
 from typing import Dict, List, Tuple
 from datetime import date, timedelta
 import calendar
@@ -28,7 +30,8 @@ from backend.api.schemas import (
     UpdateEventRequest,
     UploadResponse,
 )
-from backend.services.guardrails import enforce_guardrails
+from backend.services.guardrails import DISCLAIMER, check_query, mentioned_equipment
+from backend.services.knowledge import Passage
 from backend.services.ml_model import predict_failure
 from backend.services.rag import MaintenanceRAG
 from backend.services.scheduler import generate_schedule
@@ -151,27 +154,32 @@ NEXT_EVENT_ID = 2001
 # -------------------------------
 
 rag = None
-rag_init_error = None
 
 
-def get_rag():
-    global rag, rag_init_error
+def get_rag() -> MaintenanceRAG:
+    global rag
+    if rag is None:
+        rag = MaintenanceRAG.from_env()
+    return rag
 
-    if rag is not None:
-        return rag
 
-    try:
-        rag = MaintenanceRAG("azure/genailab-maas-gpt-4o-mini")
-        rag.build_vectorstore("backend/data/guidelines.json")
-        rag.setup_chain()
-        rag_init_error = None
-        return rag
-    except Exception as e:
-        rag_init_error = (
-            "RAG initialization failed. Check API key and internet/SSL access for embedding downloads. "
-            f"Details: {str(e)}"
-        )
-        raise RuntimeError(rag_init_error)
+def _equipment_passage(name: str) -> Passage:
+    profile = EQUIPMENT_PROFILES[name]
+    return Passage(
+        f"{name} status: {profile['status']}. {profile['probability']} "
+        f"Recent work: {'; '.join(profile['history'])}.",
+        f"Equipment profile: {name}",
+    )
+
+
+def _equipment_context(query: str, selected: List[str]) -> Tuple[List[Passage], bool]:
+    """Status passages for the machines involved, and whether the query asks about them."""
+    named = mentioned_equipment(query, EQUIPMENT_PROFILES)
+    if named:
+        return [_equipment_passage(n) for n in named], True
+    if re.search(r"\b(which|what|any)\s+(machines?|equipment)\b", query.lower()):
+        return [_equipment_passage(n) for n in EQUIPMENT_PROFILES], True
+    return [_equipment_passage(n) for n in selected if n in EQUIPMENT_PROFILES], False
 
 # -------------------------------
 
@@ -182,9 +190,13 @@ def get_rag():
 @router.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
     try:
-        rag_service = get_rag()
-        raw_response = rag_service.query(req.query)
-        final_response = enforce_guardrails(req.query, raw_response)
+        canned = check_query(req.query)
+        if canned:
+            return ChatResponse(query=req.query, response=canned)
+
+        equipment, is_evidence = _equipment_context(req.query, req.selectedEquipment)
+        answer = get_rag().query(req.query, equipment, is_evidence)
+        final_response = answer.text + DISCLAIMER if answer.grounded else answer.text
 
         month = req.month if req.month and 1 <= req.month <= 12 else (SCHEDULER_STATE["monthIndex"] + 1)
         year = req.year if req.year and req.year >= 2000 else SCHEDULER_STATE["year"]
@@ -203,10 +215,15 @@ def chat(req: ChatRequest):
             query=req.query,
             response=final_response,
             recommendations=[item.model_dump() for item in recommendations],
+            sources=answer.sources,
         )
 
-    except Exception as e:
-        return {"query": req.query, "response": str(e), "recommendations": []}
+    except Exception:
+        logging.exception("Chat request failed")
+        return ChatResponse(
+            query=req.query,
+            response="Something went wrong while answering. Please try again.",
+        )
 
 
 def _priority_to_event_fields(priority: PriorityEnum):

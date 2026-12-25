@@ -15,7 +15,9 @@ The system combines:
 ### 1. Maintenance Chat + Guardrails
 
 - Endpoint: POST /chat
-- Uses a LangChain retrieval chain over backend/data/guidelines.json (and can include backend/data/maintenance_manual.pdf when provided)
+- Hybrid retrieval (BM25 + MiniLM embeddings, merged by rank) over the guidelines and the PDF manual
+- Answers only from retrieved passages and returns its citations in `sources`
+- Knowledge comes from a local folder, an S3 prefix or a Bedrock Knowledge Base (see Configuration)
 - Adds domain guardrails:
   - Blocks irrelevant queries (for example food/shopping topics)
   - Handles greetings/thanks with safe short responses
@@ -131,29 +133,24 @@ Using pip:
 pip install -r requirements.txt
 ```
 
-Note: requirements.txt includes runtime packages required by the app such as nltk and python-multipart.
-
 Or using pyproject.toml tooling of your choice.
 
-### 2. Configure API key
+### 2. Configuration
 
-The backend requires one of these environment variables:
+Copy `.env.example` to `.env` and fill in what you need.
 
-- GENAI_API_KEY
-- OPENAI_API_KEY
-- API_KEY
+| Variable | Purpose |
+| --- | --- |
+| `GENAI_API_KEY` (or `OPENAI_API_KEY`, `API_KEY`) | LLM key. Without one, `/chat` returns the retrieved passages. |
+| `GENAI_BASE_URL` | URL of an OpenAI-compatible gateway. Blank means OpenAI. |
+| `GENAI_MODEL` | Model name. Default `gpt-4o-mini`. |
+| `KNOWLEDGE_SOURCE` | Local folder or `s3://bucket/prefix`. Default `backend/data`. |
+| `BEDROCK_KB_ID` | Use this Bedrock Knowledge Base instead of `KNOWLEDGE_SOURCE`. |
+| `BEDROCK_KB_MIN_SCORE` | Drop Bedrock results scoring below this. Default `0`. |
 
-Windows PowerShell:
+Local and S3 files (`.json` guidelines and `.pdf` manuals) are read at startup, so restart the backend after changing them. With Bedrock, sync the data source instead.
 
-```powershell
-$env:GENAI_API_KEY="your_key_here"
-```
-
-macOS/Linux:
-
-```bash
-export GENAI_API_KEY="your_key_here"
-```
+AWS permissions: `s3:ListBucket` and `s3:GetObject` for S3, or `bedrock:Retrieve` for a knowledge base.
 
 ### 3. Run backend
 
@@ -181,7 +178,7 @@ python -m http.server 5500 --bind 127.0.0.1 --directory frontend
 - PDF export of chat is not implemented in the current codebase.
 - The README previously referenced chat.html and script.js; current frontend uses scheduler.html and app.js.
 - package.json in frontend/ references server.js, but server.js is not present.
-- There are helper test scripts (test\_\*.py), but no pytest/unittest test suite with assertions.
+- `tests/` covers the RAG pipeline (`python -m pytest`, needs `pytest httpx moto[s3]`). The root `test_*.py` files are older manual scripts.
 
 ## Example Queries
 
