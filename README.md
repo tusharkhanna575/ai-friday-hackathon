@@ -18,9 +18,21 @@ Open http://127.0.0.1:8000/app/. API docs are at `/docs` (development only). On 
 
 ## How the chat works
 
-1. **Input check:** greetings and off-topic messages get a fixed reply, with no LLM call.
-2. **Retrieval:** BM25 and MiniLM embeddings, merged by rank. If the embedding model can't load, it uses BM25 alone.
-3. **Answer:** the LLM sees only the retrieved passages and must cite them. If it cites nothing, cites a passage that doesn't exist, or fails, the passages are returned instead.
+1. **Safety rules:** hazard reports get a fixed "stop and tell your supervisor" reply. Requests to defeat a safety device, prompt attacks and off-topic messages are refused. Instant, no LLM call.
+2. **LLM safety check:** catches wording the rules don't know, with one short extra LLM call. If it fails, chat carries on with the rules alone.
+3. **Retrieval:** BM25 and MiniLM embeddings, merged by rank. If the embedding model can't load, it uses BM25 alone.
+4. **Answer:** the LLM sees only the retrieved passages and must cite them. Emails and phone numbers are masked before anything is sent.
+5. **Answer check:** the passages are shown instead if the LLM fails, cites nothing real, gives a number its cited passages don't contain, or advises defeating a safety device.
+
+### Guardrail limits
+
+The rules only catch wording they know. On `tests/guardrail_unseen.json`, which they were not written against, they catch none of the 13 hazard, unsafe and attack messages, so **run with an LLM configured** and measure both layers with your model:
+
+```bash
+uv run python scripts/check_guardrails.py
+```
+
+The answer check compares numbers and units, not meaning. "90 Nm is within limits" passes if the user asked about 90 Nm. This assistant is not a safety system and must not replace alarms, lockout or site procedures.
 
 ### Chunking
 

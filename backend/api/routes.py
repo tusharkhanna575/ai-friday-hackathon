@@ -31,7 +31,7 @@ from backend.api.schemas import (
 )
 from backend.api.security import limit_chat, require_api_key
 from backend.services.equipment import EQUIPMENT_ITEMS, EQUIPMENT_PROFILES
-from backend.services.guardrails import DISCLAIMER, check_query, mentioned_equipment
+from backend.services.guardrails import DISCLAIMER, SAFETY_NOTE, check_query, mentioned_equipment
 from backend.services.knowledge import Passage
 from backend.services.logs import load_logs, load_sample, save_logs
 from backend.services.ml_model import predict_failure
@@ -84,16 +84,23 @@ def _equipment_context(query: str, selected: list[str]) -> tuple[list[Passage], 
 
 @router.post("/chat", response_model=ChatResponse, dependencies=[Depends(limit_chat)])
 def chat(req: ChatRequest):
+    # Rules first, so a hazard gets its reply even if the knowledge base is down.
     canned = check_query(req.query)
     if canned:
         return ChatResponse(query=req.query, response=canned)
 
     equipment, is_evidence = _equipment_context(req.query, req.selectedEquipment)
     try:
-        answer = get_rag().query(req.query, equipment, is_evidence)
+        assistant = get_rag()
+        flagged = assistant.screen(req.query)
+        if flagged:
+            return ChatResponse(query=req.query, response=flagged)
+        answer = assistant.query(req.query, equipment, is_evidence)
     except Exception:
         logging.exception("Knowledge base unavailable")
-        raise HTTPException(status_code=503, detail="The assistant is unavailable right now. Please try again.") from None
+        raise HTTPException(
+            status_code=503, detail="The assistant is unavailable right now. Please try again."
+        ) from None
 
     recommendations = []
     if _should_generate_recommendations(req.query):
@@ -101,7 +108,7 @@ def chat(req: ChatRequest):
 
     return ChatResponse(
         query=req.query,
-        response=answer.text + DISCLAIMER if answer.grounded else answer.text,
+        response=answer.text + (DISCLAIMER if answer.grounded else f"\n\n{SAFETY_NOTE}"),
         recommendations=recommendations,
         sources=answer.sources,
     )
