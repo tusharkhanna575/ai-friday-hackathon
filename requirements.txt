@@ -1,26 +1,12 @@
+boto3
 fastapi
-uvicorn[standard]
+langchain-openai
+numpy
+pandas
 pydantic
+pypdf
 python-dotenv
 python-multipart
-
-# Data & ML
-
-pandas
-numpy
 scikit-learn
-
-# RAG / LLM
-
-langchain-openai
 sentence-transformers
-boto3
-
-# PDF handling
-
-pypdf
-reportlab
-
-# Optional utilities
-
-tqdm
+uvicorn[standard]

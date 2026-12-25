@@ -1,8 +1,8 @@
 const schedulerState = {
-    monthIndex: 2,
-    year: 2026,
+    monthIndex: new Date().getMonth(),
+    year: new Date().getFullYear(),
     currentView: "month",
-    weekStartDay: 23,
+    weekStartDay: new Date().getDate(),
     baseEvents: [],
     addedEvents: [],
     parsedRecommendations: []
@@ -12,7 +12,8 @@ let equipmentProfiles = {};
 
 let equipmentList = [];
 
-const API_BASE = "http://127.0.0.1:8000";
+// Same origin when the backend serves this page at /app, else the local dev backend.
+const API_BASE = window.location.pathname.startsWith("/app/") ? "" : "http://127.0.0.1:8000";
 const API_ROUTES = {
     chat: "/chat",
     equipmentProfiles: "/api/v1/equipment/profiles",
@@ -54,8 +55,33 @@ function isDateToday(year, month, day) {
     return year === today.year && month === today.month && day === today.day;
 }
 
+function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+// Adds the API key, asking for it once per tab if the server requires one.
+async function apiFetch(url, options = {}) {
+    const send = () => {
+        const key = sessionStorage.getItem("maintenance-api-key");
+        return fetch(url, { ...options, headers: { ...options.headers, ...(key ? { "X-API-Key": key } : {}) } });
+    };
+    const usedKey = sessionStorage.getItem("maintenance-api-key");
+    const response = await send();
+    if (response.status !== 401) {
+        return response;
+    }
+    if (sessionStorage.getItem("maintenance-api-key") === usedKey) {
+        const entered = window.prompt("Enter your API key to continue");
+        if (!entered) {
+            return response;
+        }
+        sessionStorage.setItem("maintenance-api-key", entered.trim());
+    }
+    return send();
+}
+
 async function fetchJson(url, options = {}) {
-    const response = await fetch(url, options);
+    const response = await apiFetch(url, options);
     if (!response.ok) {
         throw new Error(`Request failed: ${response.status}`);
     }
@@ -96,7 +122,7 @@ function renderSchedulerEquipmentFilter() {
 
     const names = equipmentList.length ? equipmentList : Object.keys(equipmentProfiles);
     menu.innerHTML = names
-        .map((name, index) => `<label><input type="checkbox" value="${name}" ${index < 2 ? "checked" : ""} />${name}</label>`)
+        .map((name, index) => `<label><input type="checkbox" value="${escapeHtml(name)}" ${index < 2 ? "checked" : ""} />${escapeHtml(name)}</label>`)
         .join("");
 }
 
@@ -150,7 +176,7 @@ async function addToCalendar(items) {
     }
 
     try {
-        const response = await fetch(`${API_BASE}${API_ROUTES.bulkEvents}`, {
+        const response = await apiFetch(`${API_BASE}${API_ROUTES.bulkEvents}`, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
@@ -183,7 +209,7 @@ async function addToCalendar(items) {
 
 async function updateEvent(eventId, year, month, equipment, day, time, durationMins) {
     try {
-        const response = await fetch(`${API_BASE}${API_ROUTES.updateEvent}/${eventId}?year=${year}&month=${month}`, {
+        const response = await apiFetch(`${API_BASE}${API_ROUTES.updateEvent}/${eventId}?year=${year}&month=${month}`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json"
@@ -392,7 +418,7 @@ function renderMonthView(calendarGrid) {
             tag.dataset.equipment = event.equipment;
             tag.dataset.status = event.status;
             tag.dataset.eventId = event.id;
-            tag.innerHTML = `<span class="event-time-pill">${event.time || "08:00"}</span>${event.equipment}`;
+            tag.innerHTML = `<span class="event-time-pill">${escapeHtml(event.time || "08:00")}</span>${escapeHtml(event.equipment)}`;
             if (event.fresh) {
                 tag.classList.add("fresh");
             }
@@ -454,7 +480,7 @@ function renderWeekView(calendarGrid) {
             eventCard.style.top = `${Math.max(top, 4)}px`;
             eventCard.style.height = `${height}px`;
             eventCard.innerHTML = `
-                <strong>${event.equipment}</strong>
+                <strong>${escapeHtml(event.equipment)}</strong>
                 <span>${formatEventRange(event)}</span>
             `;
             if (event.fresh) {
@@ -695,6 +721,14 @@ function bindSchedulerEvents() {
             }
 
             if (parsed.length) {
+                // Show the month being suggested, so "Add to Schedule" saves to it.
+                if (parsed[0].year && parsed[0].month) {
+                    schedulerState.year = parsed[0].year;
+                    schedulerState.monthIndex = parsed[0].month - 1;
+                    schedulerState.weekStartDay = parsed[0].day;
+                    await loadSchedulerEvents();
+                    renderCalendar();
+                }
                 if (!chatReply) {
                     const monthName = getMonthName(schedulerState.monthIndex);
                     const aiResponseText = `Recommended Schedule:\n${parsed
@@ -705,7 +739,7 @@ function bindSchedulerEvents() {
 
                 const monthName = getMonthName(schedulerState.monthIndex);
                 const rows = parsed
-                    .map((item) => `<li>${item.equipment} :: ${monthName} ${item.day} at ${item.time} :: ${item.priority}</li>`)
+                    .map((item) => `<li>${escapeHtml(item.equipment)} :: ${monthName} ${Number(item.day)} at ${escapeHtml(item.time)} :: ${escapeHtml(item.priority)}</li>`)
                     .join("");
                 scheduleActions.innerHTML = `
                     <div class="recommendations">
@@ -887,7 +921,7 @@ function initLandingEquipmentControls() {
         selector.innerHTML = "";
         return;
     }
-    selector.innerHTML = equipmentNames.map((name) => `<option value="${name}">${name}</option>`).join("");
+    selector.innerHTML = equipmentNames.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
 
     selector.addEventListener("change", () => {
         renderLandingEquipmentAnalytics(selector.value);

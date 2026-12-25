@@ -8,6 +8,7 @@ from typing import Optional, Protocol
 
 from backend.services.knowledge import Passage, load_passages
 from backend.services.retriever import HybridRetriever, load_encoder
+from backend.settings import ROOT
 
 TOP_K = 4
 NO_ANSWER = "I couldn't find anything about that in the maintenance guidelines or manual."
@@ -61,7 +62,8 @@ def build_retriever() -> Retriever:
         from backend.services.bedrock_kb import BedrockKBRetriever
 
         return BedrockKBRetriever(kb_id)
-    return HybridRetriever(load_passages(os.getenv("KNOWLEDGE_SOURCE") or "backend/data"), load_encoder())
+    source = os.getenv("KNOWLEDGE_SOURCE") or str(ROOT / "backend" / "data")
+    return HybridRetriever(load_passages(source), load_encoder())
 
 
 class MaintenanceRAG:
@@ -107,6 +109,7 @@ class MaintenanceRAG:
             ("system", SYSTEM_PROMPT),
             ("human", f"Passages:\n{context}\n\nQuestion: {question}"),
         ])
+        logging.info("LLM call passages=%d usage=%s", len(passages), getattr(reply, "usage_metadata", None))
         text = str(reply.content).strip()
         if NO_ANSWER.rstrip(".").lower() in text.lower():
             return Answer(NO_ANSWER, grounded=False)

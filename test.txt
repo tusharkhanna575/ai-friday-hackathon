@@ -1,4 +1,0 @@
-Authentication system uses JWT tokens.
-User logs in with email/password.
-Server validates credentials and generates token.
-Token is used in every API request.

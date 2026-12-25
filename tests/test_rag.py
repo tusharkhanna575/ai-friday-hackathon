@@ -14,7 +14,7 @@ from backend.main import app
 from backend.services import rag as rag_module
 from backend.services.bedrock_kb import BedrockKBRetriever
 from backend.services.guardrails import check_query, mentioned_equipment
-from backend.services.knowledge import Passage, load_passages, split_manual
+from backend.services.knowledge import Passage, load_passages
 from backend.services.rag import NO_ANSWER, MaintenanceRAG
 from backend.services.retriever import HybridRetriever
 
@@ -61,11 +61,6 @@ def test_embeddings_find_what_keywords_miss():
     encoder = lambda texts: np.array([[1.0, 0.0] if t in ("alpha", "zzz") else [0.0, 1.0] for t in texts])
     assert HybridRetriever(passages).search("zzz") == []
     assert HybridRetriever(passages, encoder).search("zzz") == [passages[0]]
-
-
-def test_long_unstructured_text_is_split():
-    parts = split_manual(["A sentence about pumps. " * 200], "x.pdf")
-    assert len(parts) > 1 and all(len(p.text) <= 1000 for p in parts)
 
 
 # --- knowledge sources ---
@@ -172,4 +167,5 @@ def test_internal_errors_are_not_leaked(client, monkeypatch):
     def boom():
         raise RuntimeError("secret detail")
     monkeypatch.setattr(routes, "get_rag", boom)
-    assert "secret" not in client.post("/chat", json={"query": "pump failure"}).text
+    response = client.post("/chat", json={"query": "pump failure"})
+    assert response.status_code == 503 and "secret" not in response.text

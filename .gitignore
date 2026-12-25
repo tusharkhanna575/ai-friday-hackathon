@@ -57,5 +57,5 @@ Thumbs.db
 *.tmp
 *.temp
 
-# Local model artifacts
-backend/models/*.pkl
+# Runtime data (SQLite, uploaded logs)
+var/

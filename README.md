@@ -1,190 +1,100 @@
 # AI-Driven Maintenance Scheduling Assistant
 
-## Overview
+A FastAPI backend and static frontend for maintenance planning:
 
-This repository contains a FastAPI backend and a static frontend for maintenance planning in manufacturing scenarios.
+- **Chat** that answers from your maintenance documents and cites them
+- **Failure prediction** (random forest) that ranks machines for maintenance
+- **Calendar** for scheduling the work
 
-The system combines:
-
-- RAG-based maintenance chat
-- ML failure probability prediction (RandomForest)
-- Calendar-oriented schedule recommendations and event management
-
-## What Is Implemented
-
-### 1. Maintenance Chat + Guardrails
-
-- Endpoint: POST /chat
-- Hybrid retrieval (BM25 + MiniLM embeddings, merged by rank) over the guidelines and the PDF manual
-- Answers only from retrieved passages and returns its citations in `sources`
-- Knowledge comes from a local folder, an S3 prefix or a Bedrock Knowledge Base (see Configuration)
-- Adds domain guardrails:
-  - Blocks irrelevant queries (for example food/shopping topics)
-  - Handles greetings/thanks with safe short responses
-  - Appends a safety disclaimer to valid domain answers
-
-### 2. Failure Prediction + Scheduling
-
-- Endpoint: GET /schedule
-- Reads backend/data/logs.csv
-- Trains or loads backend/models/trained_model.pkl
-- Computes failure probability and a priority score
-- Returns a generated maintenance schedule
-
-### 3. Scheduler APIs (Calendar Data)
-
-Implemented routes include:
-
-- GET /api/v1/scheduler/events (also /api/mvp/scheduler/events)
-- POST /api/v1/scheduler/recommendations (also /api/mvp/scheduler/recommendations and /recommendations)
-- POST /api/v1/scheduler/events/bulk (also /api/mvp/scheduler/events/bulk)
-- PUT /api/v1/scheduler/events/{event_id} (also /api/mvp/scheduler/events/{event_id})
-- GET /api/v1/scheduler/state (also /api/mvp/scheduler/state)
-- PATCH /api/v1/scheduler/state (also /api/mvp/scheduler/state)
-
-Validation currently enforces future-date scheduling for bulk create and update operations.
-
-### 4. Equipment Metadata APIs
-
-- GET /api/v1/equipment/list (also /api/mvp/equipment/list)
-- GET /api/v1/equipment/profiles (also /api/mvp/equipment/profiles)
-
-### 5. Basic Schedule CRUD (In-Memory)
-
-From backend/api/schedules.py:
-
-- GET /schedules
-- POST /schedules
-- DELETE /schedules/{schedule_id}
-
-## Frontend
-
-Files in frontend/:
-
-- index.html: dashboard/landing page
-- scheduler.html: calendar + chat drawer UI
-- app.js: API integration and interactive behavior
-- styles.css: theme and layout styling
-
-Notes:
-
-- The calendar UI is custom-rendered in JavaScript (not FullCalendar).
-- The frontend expects the backend at http://127.0.0.1:8000.
-
-## Project Structure (Current)
-
-```
-.
-├── backend/
-│   ├── main.py
-│   ├── train_model.py
-│   ├── api/
-│   │   ├── routes.py
-│   │   ├── schedules.py
-│   │   └── schemas.py
-│   ├── services/
-│   │   ├── rag.py
-│   │   ├── ml_model.py
-│   │   ├── scheduler.py
-│   │   └── guardrails.py
-│   ├── utils/
-│   │   └── helpers.py
-│   ├── data/
-│   │   ├── logs.csv
-│   │   ├── guidelines.json
-│   │   └── maintenance_manual.pdf
-│   └── models/
-├── frontend/
-│   ├── index.html
-│   ├── scheduler.html
-│   ├── app.js
-│   └── styles.css
-├── pyproject.toml
-├── requirements.txt
-└── README.md
-```
-
-## Setup
-
-### Prerequisites
-
-- Python 3.12+
-
-### Quick Start (Windows, one command)
-
-From project root:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/start-local.ps1
-```
-
-This script will:
-
-- Create .venv if missing
-- Install dependencies from requirements.txt
-- Start backend on 127.0.0.1:8000
-- Start frontend static server on 127.0.0.1:5500
-
-### 1. Install dependencies
-
-Using pip:
+## Quick start
 
 ```bash
-pip install -r requirements.txt
+cp .env.example .env      # add GENAI_API_KEY for generated answers
+uv sync
+uv run uvicorn backend.main:app --reload
 ```
 
-Or using pyproject.toml tooling of your choice.
+Open http://127.0.0.1:8000/app/. API docs are at `/docs` (development only). On Windows, `scripts/start-local.ps1` sets up a virtual environment and starts everything.
 
-### 2. Configuration
+## How the chat works
 
-Copy `.env.example` to `.env` and fill in what you need.
+1. **Input check:** greetings and off-topic messages get a fixed reply, with no LLM call.
+2. **Retrieval:** BM25 and MiniLM embeddings, merged by rank. If the embedding model can't load, it uses BM25 alone.
+3. **Answer:** the LLM sees only the retrieved passages and must cite them. If it cites nothing, cites a passage that doesn't exist, or fails, the passages are returned instead.
+
+### Chunking
+
+`backend/services/chunking.py` splits on document structure: headings start new chunks, definitions get their own, and procedures stay whole, even across pages. Longer text splits between sentences at 800 characters, because MiniLM ignores input past 256 tokens. Each chunk carries its heading path.
+
+Results on the 32 labelled questions in `tests/`, keyword search only (`python scripts/compare_chunking.py`):
+
+| Strategy | Right passage first | In top 3 | Context sent (chars) |
+| --- | --- | --- | --- |
+| Fixed 300/50 | 27 | 29 | 550 |
+| Fixed 800/100 | 29 | 30 | 1349 |
+| Sentences, 800 | 27 | 30 | 1255 |
+| **Structure-aware** | **29** | **30** | **451** |
+
+The bundled manual is 3 pages, so rerun this with your own documents and questions.
+
+## Configuration
+
+Set these in `.env` or the environment. `.env.example` lists them all.
 
 | Variable | Purpose |
 | --- | --- |
-| `GENAI_API_KEY` (or `OPENAI_API_KEY`, `API_KEY`) | LLM key. Without one, `/chat` returns the retrieved passages. |
-| `GENAI_BASE_URL` | URL of an OpenAI-compatible gateway. Blank means OpenAI. |
-| `GENAI_MODEL` | Model name. Default `gpt-4o-mini`. |
-| `KNOWLEDGE_SOURCE` | Local folder or `s3://bucket/prefix`. Default `backend/data`. |
-| `BEDROCK_KB_ID` | Use this Bedrock Knowledge Base instead of `KNOWLEDGE_SOURCE`. |
-| `BEDROCK_KB_MIN_SCORE` | Drop Bedrock results scoring below this. Default `0`. |
+| `APP_ENV` | `production` refuses to start without `APP_API_KEYS` and turns off `/docs`. |
+| `APP_API_KEYS` | Comma-separated keys. Clients send one as `X-API-Key`. |
+| `CORS_ORIGINS` | Allowed origins, if the frontend is hosted elsewhere. |
+| `CHAT_RATE_LIMIT` | Chat requests per minute per client. Default 20. |
+| `DATA_DIR` | SQLite database and uploaded logs. Default `./var`. |
+| `GENAI_API_KEY` | LLM key (`OPENAI_API_KEY` and `API_KEY` also work). Without one, `/chat` returns passages. |
+| `GENAI_BASE_URL`, `GENAI_MODEL` | OpenAI-compatible gateway and model. Default: OpenAI, `gpt-4o-mini`. |
+| `KNOWLEDGE_SOURCE` | Local folder or `s3://bucket/prefix` with `.json`, `.pdf`, `.md` or `.txt` files. |
+| `BEDROCK_KB_ID` | Use this Bedrock Knowledge Base instead. It does its own chunking. |
+| `BEDROCK_KB_MIN_SCORE` | Drop Bedrock results scoring below this. |
 
-Local and S3 files (`.json` guidelines and `.pdf` manuals) are read at startup, so restart the backend after changing them. With Bedrock, sync the data source instead.
+Local and S3 files are read at startup, so restart the backend after changing them. With Bedrock, sync the data source instead.
 
 AWS permissions: `s3:ListBucket` and `s3:GetObject` for S3, or `bedrock:Retrieve` for a knowledge base.
 
-### 3. Run backend
+Scanned PDFs need OCR first; files with no text are skipped with an error in the log.
+
+## Deploy
 
 ```bash
-uvicorn backend.main:app --reload
+docker build -t maintenance-assistant .
+docker run -p 8000:8000 --env-file .env -e APP_ENV=production -v maintenance-data:/data maintenance-assistant
 ```
 
-Health checks:
+Put it behind HTTPS. Use `/health` for liveness and `/ready` for readiness.
 
-- GET /
-- GET /health
+## API
 
-### 4. Run frontend
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /chat` | Ask a question. Returns the answer, `sources` and suggested slots. |
+| `GET /schedule?limit=20` | Highest-priority machines, one a day from tomorrow |
+| `GET /machine/{id}` | Latest reading for a machine |
+| `POST /upload` | Replace the machine logs (CSV with the same columns as `backend/data/logs.csv`) |
+| `/api/v1/scheduler/events` | List (`GET`), create (`POST /bulk`) and update (`PUT /{id}`) calendar events |
+| `/api/v1/scheduler/recommendations` | Suggested slots for a prompt |
+| `/api/v1/equipment/list`, `/profiles` | Equipment and its status |
+| `/schedules` | Simple schedule records |
 
-Open frontend/index.html in your browser (or serve frontend/ with any static server).
-
-Example static server:
+## Tests
 
 ```bash
-python -m http.server 5500 --bind 127.0.0.1 --directory frontend
+uv run pytest
 ```
 
-## Known Gaps / Clarifications
+## Known limits
 
-- PDF export of chat is not implemented in the current codebase.
-- The README previously referenced chat.html and script.js; current frontend uses scheduler.html and app.js.
-- package.json in frontend/ references server.js, but server.js is not present.
-- `tests/` covers the RAG pipeline (`python -m pytest`, needs `pytest httpx moto[s3]`). The root `test_*.py` files are older manual scripts.
-
-## Example Queries
-
-- Which machines need urgent maintenance?
-- Schedule maintenance for Pump-02 next week.
-- Why is Pump-02 considered high risk?
+- Everyone shares the same API keys. There are no user accounts, roles or audit trail.
+- SQLite and the in-memory rate limit suit one container.
+- Equipment profiles in `backend/services/equipment.py` are demo data.
+- The failure model trains on the bundled sample, so `/schedule` scores for those same rows are optimistic. On a held-out 20% it caught 66% of failures, and 55% of its alerts were right.
+- Without a named day, chat suggests a slot one month out, even for critical machines.
 
 ## Disclaimer
 

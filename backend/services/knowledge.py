@@ -1,29 +1,24 @@
 """Load knowledge files (local folder or S3 prefix) into citable passages.
 
-Supported files: .json (a list of {"machine_type", "guideline"}) and .pdf.
+Supported files: .json (a list of {"machine_type", "guideline"}), .pdf, .md and .txt.
 """
 
 import io
 import json
 import logging
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterator
 
-MAX_PASSAGE_CHARS = 1000
-SUPPORTED = (".json", ".pdf")
+from backend.services.chunking import chunk_pages
+
+SUPPORTED = (".json", ".pdf", ".md", ".txt")
 
 
 @dataclass(frozen=True)
 class Passage:
     text: str
     source: str  # shown to the user as the citation
-
-
-_SECTION = re.compile(r"^\d+\.\s+\S")
-_TIER = re.compile(r"^[LMH]\s*->\s*\S")
-_BULLET = re.compile(r"^[^\w\s'\"(]\s*(?=[A-Z])")
 
 
 def parse_guidelines(data: bytes, name: str) -> list[Passage]:
@@ -38,59 +33,28 @@ def parse_guidelines(data: bytes, name: str) -> list[Passage]:
     return passages
 
 
-def _split_long(text: str) -> list[str]:
-    """Break unstructured text at sentence ends so no passage gets huge."""
-    parts, current = [], ""
-    for sentence in re.split(r"(?<=[.!?])\s+", text):
-        if current and len(current) + len(sentence) > MAX_PASSAGE_CHARS:
-            parts.append(current)
-            current = ""
-        current = f"{current} {sentence}".strip()
-    return parts + [current] if current else parts
-
-
-def split_manual(pages: list[str], name: str) -> list[Passage]:
-    """One passage per bullet, machine tier or section intro.
-
-    Fixed-size chunks cut definitions in half and separate a tier's facts from
-    its name. The manual is already structured, so split on that structure and
-    prefix each passage with its section title.
-    """
-    passages: list[Passage] = []
-    section, buffer, start_page = "", [], 1
-
-    def flush():
-        body = " ".join(" ".join(buffer).split())
-        if body:
-            title = re.sub(r"^\d+\.\s+", "", section)
-            label = f"{name} p.{start_page}" + (f", section {section}" if section else "")
-            for part in _split_long(body):
-                passages.append(Passage(f"{title}: {part}" if title else part, label))
-        buffer.clear()
-
-    for page_number, page in enumerate(pages, start=1):
-        for raw in page.splitlines():
-            line = raw.strip()
-            if not line:
-                continue
-            if _SECTION.match(line):
-                flush()
-                section = line
-                continue
-            if _TIER.match(line) or _BULLET.match(line):
-                flush()
-                line = _BULLET.sub("", line)
-            if not buffer:
-                start_page = page_number
-            buffer.append(line)
-    flush()
+def _to_passages(pages: list[str], name: str, paged: bool) -> list[Passage]:
+    passages = []
+    for chunk in chunk_pages(pages):
+        source = f"{name} p.{chunk.page}" if paged else name
+        passages.append(Passage(chunk.text, source + (f", section {chunk.section}" if chunk.section else "")))
     return passages
 
 
 def parse_pdf(data: bytes, name: str) -> list[Passage]:
     from pypdf import PdfReader
 
-    return split_manual([page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages], name)
+    pages = [page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages]
+    if not any(page.strip() for page in pages):
+        raise ValueError("no text layer; run OCR on it first")
+    return _to_passages(pages, name, paged=True)
+
+
+def parse_text(data: bytes, name: str) -> list[Passage]:
+    return _to_passages([data.decode("utf-8-sig")], name, paged=False)
+
+
+PARSERS = {".json": parse_guidelines, ".pdf": parse_pdf, ".md": parse_text, ".txt": parse_text}
 
 
 def _read_local(folder: str) -> Iterator[tuple[str, bytes]]:
@@ -119,12 +83,11 @@ def load_passages(source: str) -> list[Passage]:
     passages: list[Passage] = []
     for name, data in _read_s3(source) if source.startswith("s3://") else _read_local(source):
         try:
-            parse = parse_pdf if name.lower().endswith(".pdf") else parse_guidelines
-            passages += parse(data, name)
+            passages += PARSERS[Path(name).suffix.lower()](data, name)
         except Exception:
             # One bad upload shouldn't take the whole assistant down.
             logging.exception("Skipping unreadable knowledge file %s", name)
     if not passages:
-        raise ValueError(f"No usable .json or .pdf knowledge files in {source}")
+        raise ValueError(f"No usable knowledge files in {source}")
     logging.info("Loaded %d passages from %s", len(passages), source)
     return passages
