@@ -43,7 +43,9 @@ def main() -> None:
         skills += skill == case["skill"]
         facts += not missing and not fallback
         fallbacks += fallback
-        print(f"\nQ: {case['q']}\n   skill: {skill} (expected {case['skill']})" + (f"\n   MISSING: {missing}" if missing else ""))
+        print(f"\nQ: {case['q']}\n   skill: {skill} (expected {case['skill']})")
+        if missing:
+            print(f"   MISSING: {missing}")
         print("   " + body.replace("\n", "\n   "))
     n = len(cases)
     print(f"\nRight skill {skills}/{n} | right facts {facts}/{n} | answers rejected by the checks {fallbacks}/{n}")

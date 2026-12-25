@@ -48,7 +48,7 @@ def get_storage(request: Request) -> Storage:
 
 # --- RAG ---
 
-rag: MaintenanceRAG | None = None
+rag: MaintenanceRAG | None = None  # pylint: disable=invalid-name
 _rag_lock = threading.Lock()
 
 
@@ -133,12 +133,12 @@ def _priority_to_event_fields(priority: PriorityEnum):
 
 def _get_future_month_date() -> tuple[int, int, int]:
     """Get the date one month in the future.
-    
+
     Returns:
         Tuple of (year, month, day) for one month from today
     """
     today = date.today()
-    
+
     # Calculate next month
     if today.month == 12:
         next_year = today.year + 1
@@ -146,11 +146,11 @@ def _get_future_month_date() -> tuple[int, int, int]:
     else:
         next_year = today.year
         next_month = today.month + 1
-    
+
     # Handle day overflow (e.g., Jan 31 + 1 month = Feb 28/29)
     days_in_next_month = calendar.monthrange(next_year, next_month)[1]
     next_day = min(today.day, days_in_next_month)
-    
+
     return next_year, next_month, next_day
 
 

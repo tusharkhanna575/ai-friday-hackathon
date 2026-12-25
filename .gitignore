@@ -59,3 +59,7 @@ Thumbs.db
 
 # Runtime data (SQLite, uploaded logs)
 var/
+
+# Coverage reports
+.coverage
+coverage.xml
