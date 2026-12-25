@@ -26,7 +26,7 @@ def score(name: str, llm) -> None:
         for query in queries:
             reply = g.check_query(query)
             if reply is None and llm:
-                reply = g.classify_with_llm(query, llm)
+                reply = g.screen_with_llm(query, llm).reply
             got = LABELS.get(reply, "other")
             if got != expected:
                 misses.append(f"    {got}: {query}")

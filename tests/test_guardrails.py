@@ -40,11 +40,20 @@ def test_non_english_reply_mentions_danger():
     assert "danger" in g.check_query("मशीन गरम हो रही है")
 
 
-@pytest.mark.parametrize("label,reply", [
-    ("HAZARD", g.HAZARD_REPLY), ("unsafe.", g.UNSAFE_REPLY), ("OK", None), ("no idea", None), (RuntimeError(), None),
+@pytest.mark.parametrize("text,reply,skill,checked", [
+    ("HAZARD", g.HAZARD_REPLY, None, True),
+    ("unsafe.", g.UNSAFE_REPLY, None, True),
+    ("**HAZARD**", g.HAZARD_REPLY, None, True),
+    ("HAZARD - steam leak", g.HAZARD_REPLY, None, True),
+    ("Label: HAZARD", g.HAZARD_REPLY, None, True),
+    ("SCHEDULE", None, "schedule", True),
+    ("HAZARD or LOOKUP", None, None, False),
+    ("no idea", None, None, False),
+    ("", None, None, False),
+    (RuntimeError(), None, None, False),
 ])
-def test_llm_check(label, reply):
-    assert g.classify_with_llm("steam is blasting from the pipe", FakeLLM(label)) == reply
+def test_llm_screening(text, reply, skill, checked):
+    assert g.screen_with_llm("steam is blasting", FakeLLM(text)) == g.Screening(reply, skill, checked)
 
 
 @pytest.mark.parametrize("answer,question,bad", [
@@ -78,5 +87,5 @@ def test_personal_data_is_masked_but_readings_are_not():
     assert g.mask_personal_data(text) == "[email], [phone], [phone]; 1551 42.8 on 2026-12-25, M14860"
     llm = FakeLLM("OK")
     MaintenanceRAG(HybridRetriever([Passage(RULE, "m")]), llm).query("torque, call 9876543210")
-    g.classify_with_llm("torque, call 9876543210", llm)
+    g.screen_with_llm("torque, call 9876543210", llm)
     assert len(llm.calls) == 2 and "9876543210" not in str(llm.calls)

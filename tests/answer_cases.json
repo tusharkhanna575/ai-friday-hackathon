@@ -1,0 +1,14 @@
+[
+ {"q": "Is 65 Nm of torque dangerous?", "skill": "diagnose", "must": ["60"]},
+ {"q": "Process temperature is 315 K, what should I do?", "skill": "diagnose", "must": ["310", "cooling|coolant"]},
+ {"q": "Is 2300 rpm safe?", "skill": "diagnose", "must": ["2000", "2800"]},
+ {"q": "Torque is 40 Nm, any problem?", "skill": "diagnose", "must": ["60"]},
+ {"q": "Why is Pump-02 high risk?", "skill": "diagnose", "must": ["68"]},
+ {"q": "Schedule Pump-02 for next Friday", "skill": "schedule", "must": ["Pump-02", "10:00", "not booked|isn't booked|Add to Schedule"]},
+ {"q": "Book Lathe-01 tomorrow", "skill": "schedule", "must": ["Lathe-01", "not booked|isn't booked|Add to Schedule"]},
+ {"q": "What does HDF mean?", "skill": "lookup", "must": ["Heat Dissipation Failure"]},
+ {"q": "How often is routine maintenance due?", "skill": "lookup", "must": ["300"]},
+ {"q": "When should tools be replaced and what do they cost?", "skill": "lookup", "must": ["200"]},
+ {"q": "What is the warranty period for the machine?", "skill": "lookup", "must": ["couldn't find"]},
+ {"q": "Which machines are most urgent?", "skill": "lookup", "must": ["Pump-02"]}
+]

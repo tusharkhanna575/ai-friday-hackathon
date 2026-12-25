@@ -19,10 +19,32 @@ Open http://127.0.0.1:8000/app/. API docs are at `/docs` (development only). On 
 ## How the chat works
 
 1. **Safety rules:** hazard reports get a fixed "stop and tell your supervisor" reply. Requests to defeat a safety device, prompt attacks and off-topic messages are refused. Instant, no LLM call.
-2. **LLM safety check:** catches wording the rules don't know, with one short extra LLM call. If it fails, chat carries on with the rules alone.
+2. **LLM safety check:** one short extra LLM call that catches wording the rules don't know and picks the prompt skill. If it fails, chat carries on with the rules alone and warns the user.
 3. **Retrieval:** BM25 and MiniLM embeddings, merged by rank. If the embedding model can't load, it uses BM25 alone.
 4. **Answer:** the LLM sees only the retrieved passages and must cite them. Emails and phone numbers are masked before anything is sent.
 5. **Answer check:** the passages are shown instead if the LLM fails, cites nothing real, gives a number its cited passages don't contain, or advises defeating a safety device.
+
+### Prompts and skills
+
+Prompts are Markdown files in `backend/prompts/`:
+
+- `base.md`: rules for every answer (facts, citations, safety)
+- `screen.md`: the safety check
+- `skills/<name>/SKILL.md`: extra instructions for one kind of question. Only the chosen one is sent.
+
+| Skill | Used for |
+| --- | --- |
+| `diagnose` | Readings, symptoms and faults |
+| `schedule` | Booking and planning. Gets the same slots the calendar shows. |
+| `lookup` | Facts, definitions, procedures and lists |
+
+To add a skill, create `skills/<name>/SKILL.md` with `name` and `description`, then restart. The description is how the safety check decides when to use it. Keep safety rules in `base.md`, because a skill can be picked wrongly.
+
+After any prompt change, score it with your model:
+
+```bash
+uv run python scripts/check_prompts.py
+```
 
 ### Guardrail limits
 
