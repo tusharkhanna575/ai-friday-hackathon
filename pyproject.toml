@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["httpx", "moto[s3]", "pytest", "ruff"]
+dev = ["httpx", "moto[s3]", "pylint", "pytest", "pytest-cov", "ruff"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -38,3 +38,31 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+
+[tool.coverage.run]
+source = ["backend"]
+relative_files = true
+
+[tool.coverage.report]
+fail_under = 90
+
+[tool.pylint.main]
+py-version = "3.12"
+fail-under = 10
+fail-on = ["E", "F"]
+
+[tool.pylint.format]
+max-line-length = 120
+
+[tool.pylint."messages control"]
+disable = [
+    "missing-docstring",         # names and types cover the obvious cases
+    "too-few-public-methods",    # small classes and Pydantic models are fine
+    "broad-exception-caught",    # used on purpose at service boundaries, always logged
+    "global-statement",          # process-wide RAG and model singletons
+    "wrong-import-position",     # .env must load before the app is imported
+    "duplicate-code",
+]
+
+[tool.pylint.basic]
+class-const-naming-style = "any"  # lower-case enum members match the API values

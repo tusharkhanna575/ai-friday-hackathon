@@ -19,6 +19,8 @@ def require_api_key(request: Request) -> None:
     """No-op when no keys are configured, which settings only allow outside production."""
     keys = request.app.state.settings.api_keys
     given = request.headers.get("x-api-key", "").encode()
+    # A list, not a generator: compare every key, so timing doesn't reveal which one matched.
+    # pylint: disable-next=use-a-generator
     if keys and not any([hmac.compare_digest(given, key.encode()) for key in keys]):
         raise HTTPException(status_code=401, detail="Missing or invalid API key")
 

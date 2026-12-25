@@ -5,19 +5,30 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+# Job names are required checks in .github/rulesets/main.json. Rename both together.
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen pylint backend scripts
+      - run: node --check frontend/app.js
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv sync --frozen
-      - run: uv run --frozen ruff check .
-      - run: uv run --frozen pytest -q
-      - run: node --check frontend/app.js
+      - run: uv run --frozen pytest -q --cov --cov-report=term
   image:
     runs-on: ubuntu-latest
-    needs: test
+    needs: [lint, test]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t maintenance-assistant .

@@ -23,7 +23,7 @@ settings = load_settings()
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(_app: FastAPI):
     if not settings.api_keys:
         logging.warning("APP_API_KEYS is not set: the API is open to anyone who can reach it.")
     try:

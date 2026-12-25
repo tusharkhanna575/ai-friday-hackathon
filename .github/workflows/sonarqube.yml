@@ -1,0 +1,26 @@
+name: SonarQube
+# Does nothing until the SONAR_TOKEN secret exists. See README > SonarQube Cloud.
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  sonarqube:
+    runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - if: env.SONAR_TOKEN == ''
+        run: echo "::notice::SONAR_TOKEN is not set, so the SonarQube scan was skipped."
+      - if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Sonar needs history to tell new code from old
+      - if: env.SONAR_TOKEN != ''
+        uses: astral-sh/setup-uv@v7
+      - if: env.SONAR_TOKEN != ''
+        run: uv sync --frozen && uv run --frozen pytest -q --cov --cov-report=xml
+      - if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v9

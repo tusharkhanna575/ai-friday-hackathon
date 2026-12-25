@@ -47,7 +47,8 @@ STRATEGIES = {
 def main():
     encoder = load_encoder() if "--embeddings" in sys.argv else None
     guidelines = parse_guidelines((DATA / "guidelines.json").read_bytes(), "guidelines.json")
-    cases = [c for name in ("rag_eval_set", "rag_heldout_set") for c in json.loads(Path(f"tests/{name}.json").read_text())]
+    cases = [c for name in ("rag_eval_set", "rag_heldout_set")
+             for c in json.loads(Path(f"tests/{name}.json").read_text(encoding="utf-8"))]
     print(f"{'strategy':<18}{'chunks':>7}{'hit@1':>8}{'hit@3':>8}{'MRR@3':>8}{'context chars':>15}")
     for name, texts in STRATEGIES.items():
         retriever = HybridRetriever(guidelines + [Passage(t, "manual") for t in texts], encoder)
