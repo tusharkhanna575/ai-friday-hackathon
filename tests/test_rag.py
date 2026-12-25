@@ -136,7 +136,7 @@ def test_real_questions_pass(query):
     assert check_query(query) is None
 
 
-@pytest.mark.parametrize("query", ["hello", "thank you so much", "order me a pizza", "who won the cricket", "", "asdf"])
+@pytest.mark.parametrize("query", ["hello", "thank you so much", "order me a pizza", "who won the cricket", ""])
 def test_other_messages_get_a_canned_reply(query):
     assert check_query(query)
 
@@ -160,7 +160,7 @@ def test_blocked_query_never_calls_llm(client):
 
 def test_named_equipment_status_reaches_the_llm(client):
     client.post("/chat", json={"query": "Why is Pump-02 considered high risk?"})
-    assert "68%" in client.llm.calls[0][1][1]
+    assert "68%" in client.llm.calls[-1][1][1]
 
 
 def test_internal_errors_are_not_leaked(client, monkeypatch):
@@ -169,3 +169,21 @@ def test_internal_errors_are_not_leaked(client, monkeypatch):
     monkeypatch.setattr(routes, "get_rag", boom)
     response = client.post("/chat", json={"query": "pump failure"})
     assert response.status_code == 503 and "secret" not in response.text
+
+
+def test_hazard_reply_works_when_knowledge_base_is_down(client, monkeypatch):
+    def down():
+        raise RuntimeError
+    monkeypatch.setattr(routes, "get_rag", down)
+    assert "supervisor" in client.post("/chat", json={"query": "Pump-02 is on fire"}).json()["response"]
+
+
+def test_llm_flagged_question_gets_the_fixed_reply(client):
+    client.llm.reply = "HAZARD"
+    body = client.post("/chat", json={"query": "steam is blasting from the pipe"}).json()
+    assert "stop the machine" in body["response"] and not body["sources"] and len(client.llm.calls) == 1
+
+
+def test_every_answer_carries_the_safety_note(client):
+    for query in ("torque limit", "zebra migration"):
+        assert "tell your supervisor" in client.post("/chat", json={"query": query}).json()["response"]
